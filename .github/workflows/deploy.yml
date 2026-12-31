@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # lets you re-publish from the Actions tab
 
 permissions:
   contents: read
@@ -21,13 +22,16 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build # includes the type-check
-      - if: github.event_name == 'push'
+        env: # repository variables; empty means cloud sync is off
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
