@@ -8,6 +8,8 @@ export interface FinanceContextValue {
   data: AppData
   today: ISODate
   recoveryNotice: string | null
+  /** Set when the last reload failed, so what is shown may be out of date. */
+  syncError: string | null
   createSubcategory(input: NewSubcategory): Promise<Subcategory>
   createEntry(input: NewDatedEntry): Promise<void>
   createDistributedExpense(input: NewDistributedExpense): Promise<void>

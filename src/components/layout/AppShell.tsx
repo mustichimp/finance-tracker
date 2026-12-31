@@ -4,7 +4,7 @@ import { useFinance } from '../../state/financeContext'
 
 export function AppShell() {
   const { pathname } = useLocation()
-  const { recoveryNotice, dismissRecoveryNotice } = useFinance()
+  const { recoveryNotice, dismissRecoveryNotice, syncError } = useFinance()
 
   const navigation = useNavigationType()
   const [positions] = useState(() => new Map<string, number>())
@@ -40,6 +40,11 @@ export function AppShell() {
             Dismiss
           </button>
         </div>
+      )}
+      {syncError && (
+        <p role="alert" className="mt-4 rounded-xl border border-loan bg-white p-3 text-sm">
+          {syncError} What you see may be out of date.
+        </p>
       )}
       <main className="flex grow flex-col py-5">
         <Outlet />

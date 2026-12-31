@@ -22,4 +22,5 @@ await db.importJson(json, 'replace');
 - Allocation rows are regenerated from the parent on every write, so they cannot drift.
 - Merge: the local copy wins; entries deleted after the backup come back; it is refused if purged loan history could be counted twice.
 - Import keeps this device's retention setting, so a file cannot switch on deletion.
-- Supabase: copy `.env.example` to `.env.local`. Writes that touch several tables need RPCs (transactions).
+- `DocumentAdapter` holds every rule. `LocalStorageAdapter` and `SupabaseAdapter` only load and save the ledger.
+- Cloud saves are compare-and-swap on `version`; on a conflict the change is re-applied to the newer data.

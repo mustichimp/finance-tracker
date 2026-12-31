@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { AccountBar } from '../components/account/AccountBar'
+import { MoveLocalData } from '../components/account/MoveLocalData'
 import { BalanceCard } from '../components/layout/BalanceCard'
 import { primaryButton, secondaryButton, textLink } from '../components/ui/styles'
 import { CATEGORY_UI } from '../config/categories'
@@ -19,6 +21,7 @@ export function HomePage() {
     <>
       <h1 className="text-2xl font-semibold">Finance Tracker</h1>
       <p className="text-muted">{formatDate(today)}</p>
+      <MoveLocalData />
 
       <div className="mt-5 space-y-3">
         <BalanceCard title="Expenses" period={`In ${year}`} bar={CATEGORY_UI.expense.bar} href={logPath('expense', { period: String(year) })}
@@ -34,6 +37,7 @@ export function HomePage() {
         <Link to="/view" className={secondaryButton}>View Data</Link>
         <Link to="/settings" className={`${textLink} w-full justify-center`}>Backup and settings</Link>
       </nav>
+      <AccountBar />
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { useAuth } from '../../auth/authContext'
 import { downloadBackup } from '../../lib/backup'
 import { errorMessage } from '../../lib/forms'
 import { useFinance } from '../../state/financeContext'
@@ -17,6 +18,7 @@ interface Pending {
 
 export function BackupPanel() {
   const { data, exportJson, previewImport, importJson } = useFinance()
+  const { account } = useAuth()
   const [mode, setMode] = useState<ImportMode>('merge')
   const [pending, setPending] = useState<Pending | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -79,7 +81,7 @@ export function BackupPanel() {
   return (
     <section className="rounded-2xl border border-line bg-white p-4">
       <h2 className="text-lg font-semibold">Backup</h2>
-      <p className="mt-1 text-sm text-muted">Data is stored only in this browser. The file is not encrypted, so keep it somewhere private.</p>
+      <p className="mt-1 text-sm text-muted">{account ? 'Data is saved to your account.' : 'Data is stored only in this browser.'} The backup file is not encrypted, so keep it somewhere private.</p>
       <button type="button" onClick={() => void exportNow()} className={`${primaryButton} mt-3`}>Export backup</button>
 
       <fieldset className="mt-4">

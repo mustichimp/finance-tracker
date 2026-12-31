@@ -1,4 +1,6 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/authContext'
 import { AppShell } from './components/layout/AppShell'
 import { EntryPage } from './pages/EntryPage'
 import { HomePage } from './pages/HomePage'
@@ -9,9 +11,10 @@ import { SubcategoryPage } from './pages/SubcategoryPage'
 import { ViewDataPage } from './pages/ViewDataPage'
 import { FinanceProvider } from './state/FinanceProvider'
 
-export default function App() {
+function AccountApp() {
+  const { account } = useAuth()
   return (
-    <FinanceProvider>
+    <FinanceProvider key={account?.id ?? 'this-browser'}>
       <HashRouter>
         <Routes>
           <Route element={<AppShell />}>
@@ -27,5 +30,13 @@ export default function App() {
         </Routes>
       </HashRouter>
     </FinanceProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AccountApp />
+    </AuthProvider>
   )
 }

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useAuth } from '../auth/authContext'
+import { supabase } from '../auth/client'
+import { primaryButton, secondaryButton } from '../components/ui/styles'
 import { todayLocal } from '../lib/dates'
 import { errorMessage } from '../lib/forms'
 import { createStorage } from '../storage'
 import type { StorageAdapter } from '../storage'
+import { watchLedger } from '../storage/supabaseDocumentStore'
 import type { AppData, ISODate } from '../types/domain'
 import { FinanceContext } from './financeContext'
 import type { FinanceContextValue } from './financeContext'
@@ -11,28 +15,50 @@ import type { FinanceContextValue } from './financeContext'
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; data: AppData; today: ISODate; recoveryNotice: string | null }
+  | { status: 'ready'; data: AppData; today: ISODate; recoveryNotice: string | null; stale: string | null }
 
 // Created on first use: touching localStorage throws when the browser blocks storage.
-function lazyStorage(): () => StorageAdapter {
+function lazyStorage(userId: string | null): () => StorageAdapter {
   let adapter: StorageAdapter | null = null
-  return () => (adapter ??= createStorage())
+  return () => (adapter ??= createStorage(
+    userId && supabase ? { client: supabase, userId } : undefined,
+  ))
 }
 
+/** Each call starts a load and says later whether it is still the newest one. */
+function loadTracker(): () => () => boolean {
+  let latest = 0
+  return () => {
+    const mine = ++latest
+    return () => mine === latest
+  }
+}
+
+/** Remounted (via `key`) whenever the account changes, so data never carries across. */
 export function FinanceProvider({ children }: { children: ReactNode }) {
+  const { account, signOut } = useAuth()
+  const userId = account?.id ?? null
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [getAdapter] = useState(lazyStorage)
+  const [getAdapter] = useState(() => lazyStorage(userId))
+  const [startLoad] = useState(loadTracker)
 
   const refresh = useCallback(async () => {
+    const isLatest = startLoad()
     try {
       const db = getAdapter()
       const recoveryNotice = await db.getRecoveryNotice()
       const data = await db.snapshot()
-      setState({ status: 'ready', data, today: todayLocal(), recoveryNotice })
+      if (!isLatest()) return // a newer load has started
+      setState({ status: 'ready', data, today: todayLocal(), recoveryNotice, stale: null })
     } catch (error) {
-      setState({ status: 'error', message: errorMessage(error) })
+      if (!isLatest()) return
+      const message = errorMessage(error)
+      // Keep showing what we have if only the reload failed (for example, offline).
+      setState((previous) => previous.status === 'ready'
+        ? { ...previous, stale: message }
+        : { status: 'error', message })
     }
-  }, [getAdapter])
+  }, [getAdapter, startLoad])
 
   useEffect(() => {
     const start = async () => {
@@ -45,17 +71,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }
     void start()
 
-    // Catch up after another tab writes, or after midnight while backgrounded.
+    // Catch up after another tab or device writes, or after midnight while backgrounded.
     const sync = () => {
       if (document.visibilityState === 'visible') void refresh()
     }
     window.addEventListener('storage', sync)
+    window.addEventListener('online', sync)
     document.addEventListener('visibilitychange', sync)
+    const unwatch = userId && supabase ? watchLedger(supabase, userId, () => void refresh()) : null
     return () => {
       window.removeEventListener('storage', sync)
+      window.removeEventListener('online', sync)
       document.removeEventListener('visibilitychange', sync)
+      unwatch?.()
     }
-  }, [getAdapter, refresh])
+  }, [getAdapter, refresh, userId])
 
   const value = useMemo<FinanceContextValue | null>(() => {
     if (state.status !== 'ready') return null
@@ -68,6 +98,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       data: state.data,
       today: state.today,
       recoveryNotice: state.recoveryNotice,
+      syncError: state.stale,
       createSubcategory: (input) => mutate((db) => db.createSubcategory(input)),
       createEntry: async (input) => { await mutate((db) => db.createEntry(input)) },
       createDistributedExpense: async (input) => {
@@ -91,7 +122,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       <main role="alert" className="mx-auto max-w-md p-6">
         <h1 className="text-xl font-semibold">Your data could not be opened</h1>
         <p className="mt-2 text-muted">{state.message}</p>
-        <p className="mt-2 text-muted">Allow site storage for this page, then reload.</p>
+        {account ? (
+          <div className="mt-4 space-y-3">
+            <button type="button" className={primaryButton}
+              onClick={() => window.location.reload()}>
+              Try again
+            </button>
+            <button type="button" className={secondaryButton} onClick={() => void signOut()}>Sign out</button>
+          </div>
+        ) : (
+          <p className="mt-2 text-muted">Allow site storage for this page, then reload.</p>
+        )}
       </main>
     )
   }
